@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Only You — 3D Galaxy</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    overflow: hidden;
+    background: #03010a;
+    height: 100vh;
+    font-family: Georgia, serif;
+}
+
+canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: manipulation;
+}
+
+.heading {
+    position: fixed;
+    top: 7%;
+    width: 100%;
+    text-align: center;
+    color: #fff0ff;
+    pointer-events: none;
+    z-index: 2;
+    text-shadow: 0 0 20px #ec70e9;
+}
+
+.heading h1 {
+    font-weight: normal;
+    font-size: clamp(24px, 5vw, 42px);
+    letter-spacing: 9px;
+}
+
+.heading p {
+    margin-top: 12px;
+    color: #dcb6ed;
+    font-size: 11px;
+    letter-spacing: 5px;
+}
+
+.hint {
+    position: fixed;
+    bottom: 17%;
+    width: 100%;
+    text-align: center;
+    color: #d7b6df;
+    font-size: 10px;
+    letter-spacing: 3px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.controls {
+    position: fixed;
+    bottom: 7%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 13px;
+    z-index: 3;
+}
+
+.controls button {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,190,255,.4);
+    background: rgba(40,15,55,.7);
+    color: #ffe2ff;
+    font-size: 21px;
+    backdrop-filter: blur(10px);
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="universe"></canvas>
+
+<div class="heading">
+    <h1>ONLY YOU</h1>
+    <p>SOMEWHERE BETWEEN THE STARS</p>
+</div>
+
+<div class="hint">TOUCH A STAR OR PHRASE</div>
+
+<div class="controls">
+    <button id="minus">−</button>
+    <button id="reset">↺</button>
+    <button id="plus">+</button>
+</div>
+
+<script>
+const canvas = document.getElementById("universe");
+const ctx = canvas.getContext("2d");
+
+let w, h, dpr;
+
+let stars = [];
+let particles = [];
+
+let rotation = 0;
+let lastTime = 0;
+
+const phrases = [
+    "ONLY YOU",
+    "I LOVE YOU",
+    "FOREVER",
+    "MY UNIVERSE",
+    "YOU AND ME",
+    "MY EVERYTHING",
+    "ENDLESS LOVE",
+    "JUST YOU",
+    "ALWAYS",
+    "MY STAR",
+    "♡",
+    "INFINITY",
+    "ONE AND ONLY",
+    "TO THE MOON",
+    "YOU ARE MY HOME",
+    "ETERNITY",
+    "MY LOVE",
+    "LOST IN YOUR EYES",
+    "♡"
+];
+
+// Камера
+let camera = {
+    x: 0,
+    y: 0,
+    distance: 950
+};
+
+let target = {
+    x: 0,
+    y: 0,
+    distance: 950
+};
+
+const ease = 0.035;
+
+function random(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+// Размер экрана
+function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    w = window.innerWidth;
+    h = window.innerHeight;
+
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    createGalaxy();
+}
+
+function createGalaxy() {
+    stars = [];
+    particles = [];
+
+    // Далёкие звёзды
+    for (let i = 0; i < 700; i++) {
+        stars.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            size: random(0.3, 1.8),
+            alpha: random(0.2, 1),
+            speed: random(0.001, 0.004)
+        });
+    }
+
+    // Объёмная галактика
+    for (let arm = 0; arm < 4; arm++) {
+
+        for (let i = 0; i < 140; i++) {
+
+            let t = Math.random();
+
+            let radius = 25 + t * 280;
+
+            let angle =
+                arm * Math.PI / 2 +
+                t * 5.7 +
+                random(-0.2, 0.2);
+
+            let phrase =
+                phrases[Math.floor(Math.random() * phrases.length)];
+
+            particles.push({
+                angle: angle,
+                radius: radius,
+
+                // Глубина галактического диска
+                z: random(-65, 65),
+
+                text: phrase,
+                size: random(8, 15),
+                alpha: random(0.45, 1),
+                color: Math.random() > 0.5
+                    ? "#ffb5f2"
+                    : "#d9baff",
+
+                phase: random(0, Math.PI * 2)
+});
+        }
+    }
+
+    // Яркие частицы вокруг галактики
+    for (let i = 0; i < 500; i++) {
+        particles.push({
+            angle: random(0, Math.PI * 2),
+            radius: random(20, 330),
+            z: random(-100, 100),
+            text: null,
+            size: random(0.5, 2.2),
+            alpha: random(0.2, 0.9),
+            color: "#ffc4fa",
+            phase: random(0, Math.PI * 2)
+        });
+    }
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+// Вращение галактики и координаты
+function getPosition(p) {
+    const a = p.angle + rotation;
+
+    return {
+        x: Math.cos(a) * p.radius,
+        y: Math.sin(a) * p.radius * 0.55,
+        z: p.z
+    };
+}
+
+// Перспективная проекция
+function project(p) {
+    const depth = camera.distance - p.z;
+
+    if (depth < 40) return null;
+
+    const focal = Math.min(w, h) * 0.95;
+
+    const scale = focal / depth;
+
+    return {
+        x: w / 2 + (p.x - camera.x) * scale,
+        y: h / 2 + (p.y - camera.y) * scale,
+        scale: scale
+    };
+}
+
+// Плавное приближение
+function flyTo(p) {
+    target.x = p.x;
+    target.y = p.y;
+    target.distance = 280;
+}
+
+function returnHome() {
+    target.x = 0;
+    target.y = 0;
+    target.distance = 950;
+}
+
+function zoom(amount) {
+    target.distance = Math.max(
+        220,
+        Math.min(1500, target.distance + amount)
+    );
+}
+
+document.getElementById("plus").onclick = () => zoom(-100);
+document.getElementById("minus").onclick = () => zoom(100);
+document.getElementById("reset").onclick = returnHome;
+
+// Выбор фразы
+canvas.addEventListener("pointerdown", function(e) {
+
+    const rect = canvas.getBoundingClientRect();
+
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    let nearest = null;
+    let minDistance = Infinity;
+
+    particles.forEach(p => {
+
+        if (!p.text) return;
+
+        let pos = getPosition(p);
+        let screen = project(pos);
+
+        if (!screen) return;
+
+        let d = Math.hypot(
+            mouseX - screen.x,
+            mouseY - screen.y
+        );
+
+        if (d < minDistance) {
+            minDistance = d;
+            nearest = pos;
+        }
+    });
+
+    if (nearest && minDistance < 65) {
+        flyTo(nearest);
+    } else {
+        returnHome();
+    }
+});
+
+// Рисование
+function draw(time) {
+
+    const dt = lastTime
+        ? Math.min(time - lastTime, 40)
+        : 16;
+
+    lastTime = time;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Звёздный фон
+    stars.forEach(s => {
+
+        const twinkle =
+            0.5 + Math.sin(time * s.speed) * 0.5;
+
+        ctx.beginPath();
+        ctx.fillStyle =
+            `rgba(255,230,255,${s.alpha * twinkle})`;
+
+        ctx.shadowBlur = 6;
+        ctx.shadowColor = "#dcaaff";
+
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Вращение
+    rotation += dt * 0.000018;
+
+    // Плавное движение камеры
+    camera.x += (target.x - camera.x) * ease;
+    camera.y += (target.y - camera.y) * ease;
+    camera.distance +=
+        (target.distance - camera.distance) * ease;
+
+    // Мягкая туманность
+    const bg = ctx.createRadialGradient(
+        w / 2, h / 2, 0,
+        w / 2, h / 2, Math.max(w, h) * 0.7
+    );
+
+    bg.addColorStop(0, "rgba(110,35,135,0.12)");
+    bg.addColorStop(0.5, "rgba(50,15,80,0.06)");
+    bg.addColorStop(1, "rgba(0,0,0,0)");
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Сортировка по глубине
+    const ordered = particles
+        .map(p => ({
+            p,
+            pos: getPosition(p)
+        }))
+        .sort((a, b) => b.pos.z - a.pos.z);
+
+    // Отрисовка галактики
+    ordered.forEach(item => {
+
+        const p = item.p;
+        const screen = project(item.pos);
+
+        if (!screen) return;
+
+        if (
+            screen.x < -100 ||
+            screen.x > w + 100 ||
+            screen.y < -100 ||
+            screen.y > h + 100
+        ) return;
+
+        const pulse =
+            0.75 + Math.sin(time * 0.002 + p.phase) * 0.25;
+
+        ctx.save();
+ctx.globalAlpha = p.alpha * pulse;
+        ctx.fillStyle = p.color;
+
+        if (p.text) {
+
+            const fontSize = Math.max(
+                4,
+                Math.min(36, p.size * screen.scale)
+            );
+
+            ctx.font = `italic ${fontSize}px Georgia`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.shadowBlur = 14 * Math.min(1.5, screen.scale);
+            ctx.shadowColor = "#ff53e5";
+
+            ctx.fillText(p.text, screen.x, screen.y);
+
+        } else {
+
+            const size = Math.max(
+                0.5,
+                p.size * screen.scale
+            );
+
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = "#ff75e9";
+
+            ctx.beginPath();
+            ctx.arc(
+                screen.x,
+                screen.y,
+                size,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        ctx.restore();
+    });
+
+    // Сияющее ядро
+    const coreScreen = project({
+        x: 0,
+        y: 0,
+        z: 0
+    });
+
+    if (coreScreen) {
+
+        const r = Math.max(
+            5,
+            65 * coreScreen.scale
+        );
+
+        const core = ctx.createRadialGradient(
+            coreScreen.x,
+            coreScreen.y,
+            0,
+            coreScreen.x,
+            coreScreen.y,
+            r
+        );
+
+        core.addColorStop(0, "#ffffff");
+        core.addColorStop(0.12, "#ffe4ff");
+        core.addColorStop(0.35, "#ff80e9");
+        core.addColorStop(0.7, "rgba(180,50,220,0.3)");
+        core.addColorStop(1, "rgba(100,0,150,0)");
+
+        ctx.fillStyle = core;
+
+        ctx.beginPath();
+        ctx.arc(
+            coreScreen.x,
+            coreScreen.y,
+            r,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+    }
+
+    requestAnimationFrame(draw);
+}
+
+requestAnimationFrame(draw);
+
+</script>
+
+</body>
+</html>
