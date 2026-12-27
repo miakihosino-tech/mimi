@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Only You — 3D Galaxy</title>
+<title>Only You — 3D Universe</title>
 
 <style>
 * {
@@ -15,16 +15,14 @@
 body {
     overflow: hidden;
     background: #03010a;
-    height: 100vh;
     font-family: Georgia, serif;
+    touch-action: none;
 }
 
 canvas {
-    position: fixed;
-    inset: 0;
+    display: block;
     width: 100%;
     height: 100%;
-    touch-action: manipulation;
 }
 
 .heading {
@@ -39,15 +37,15 @@ canvas {
 }
 
 .heading h1 {
+    font-size: clamp(25px, 5vw, 43px);
     font-weight: normal;
-    font-size: clamp(24px, 5vw, 42px);
     letter-spacing: 9px;
 }
 
 .heading p {
     margin-top: 12px;
     color: #dcb6ed;
-    font-size: 11px;
+    font-size: 10px;
     letter-spacing: 5px;
 }
 
@@ -60,7 +58,6 @@ canvas {
     font-size: 10px;
     letter-spacing: 3px;
     pointer-events: none;
-    z-index: 2;
 }
 
 .controls {
@@ -70,32 +67,51 @@ canvas {
     transform: translateX(-50%);
     display: flex;
     gap: 13px;
-    z-index: 3;
+    z-index: 5;
 }
 
 .controls button {
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
     border: 1px solid rgba(255,190,255,.4);
-    background: rgba(40,15,55,.7);
+    background: rgba(40,15,55,.75);
     color: #ffe2ff;
-    font-size: 21px;
-    backdrop-filter: blur(10px);
+    font-size: 22px;
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+}
+
+.controls button:active {
+    transform: scale(.92);
+}
+
+#loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #03010a;
+    color: #e9c5ff;
+    letter-spacing: 4px;
+    font-size: 11px;
+    z-index: 10;
+    transition: opacity 1s;
 }
 </style>
 </head>
 
 <body>
 
-<canvas id="universe"></canvas>
+<div id="loading">CREATING YOUR UNIVERSE ✦</div>
 
 <div class="heading">
     <h1>ONLY YOU</h1>
-    <p>SOMEWHERE BETWEEN THE STARS</p>
+    <p>MY LITTLE UNIVERSE</p>
 </div>
 
-<div class="hint">TOUCH A STAR OR PHRASE</div>
+<div class="hint">TOUCH THE STARS TO EXPLORE</div>
 
 <div class="controls">
     <button id="minus">−</button>
@@ -103,399 +119,608 @@ canvas {
     <button id="plus">+</button>
 </div>
 
-<script>
-const canvas = document.getElementById("universe");
-const ctx = canvas.getContext("2d");
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
 
-let w, h, dpr;
+<script type="module">
 
-let stars = [];
-let particles = [];
+import * as THREE from "three";
 
-let rotation = 0;
-let lastTime = 0;
+// ------------------------------
+// НАСТРОЙКИ
+// ------------------------------
+
+const isMobile = window.innerWidth < 700;
+
+const PARTICLE_COUNT = isMobile ? 1800 : 3200;
+const STAR_COUNT = isMobile ? 700 : 1300;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x03010a);
+scene.fog = new THREE.FogExp2(0x03010a, 0.00055);
+
+const camera = new THREE.PerspectiveCamera(
+    55,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    3000
+);
+
+camera.position.set(0, 0, 850);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: !isMobile,
+    powerPreference: "high-performance"
+});
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, 1.5)
+);
+
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+document.body.appendChild(renderer.domElement);
+
+// ------------------------------
+// ГРУППА ГАЛАКТИКИ
+// ------------------------------
+
+const galaxy = new THREE.Group();
+scene.add(galaxy);
+
+// ------------------------------
+// ЦВЕТА
+// ------------------------------
+
+const colors = [
+    new THREE.Color("#ff9de9"),
+    new THREE.Color("#d9a7ff"),
+    new THREE.Color("#a77bff"),
+    new THREE.Color("#ffd0fa"),
+    new THREE.Color("#f7b8ff")
+];
+
+// ------------------------------
+// СОЗДАНИЕ СПИРАЛИ
+// ------------------------------
+
+const positions = [];
+const particleColors = [];
+const sizes = [];
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+
+    const arm = Math.floor(Math.random() * 4);
+
+    const radius = 12 + Math.random() * 310;
+
+    const angle =
+        arm * Math.PI / 2 +
+        radius * 0.014 +
+        (Math.random() - 0.5) * 0.65;
+
+    const spread = 8 + radius * 0.055;
+    const x = Math.cos(angle) * radius +
+        (Math.random() - 0.5) * spread;
+
+    const y = Math.sin(angle) * radius * 0.58 +
+        (Math.random() - 0.5) * spread;
+
+    const z = (Math.random() - 0.5) *
+        (30 + radius * 0.32);
+
+    positions.push(x, y, z);
+
+    const color =
+        colors[Math.floor(Math.random() * colors.length)];
+
+    particleColors.push(
+        color.r,
+        color.g,
+        color.b
+    );
+
+    sizes.push(Math.random() * 2 + 0.7);
+}
+
+const galaxyGeometry = new THREE.BufferGeometry();
+
+galaxyGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
+);
+
+galaxyGeometry.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(particleColors, 3)
+);
+
+const galaxyMaterial = new THREE.PointsMaterial({
+    size: isMobile ? 2.2 : 2.5,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true
+});
+
+const galaxyPoints = new THREE.Points(
+    galaxyGeometry,
+    galaxyMaterial
+);
+
+galaxy.add(galaxyPoints);
+
+// ------------------------------
+// ЗВЁЗДНЫЙ ФОН
+// ------------------------------
+
+const starPositions = [];
+
+for (let i = 0; i < STAR_COUNT; i++) {
+
+    starPositions.push(
+        (Math.random() - 0.5) * 1800,
+        (Math.random() - 0.5) * 1200,
+        -300 - Math.random() * 1100
+    );
+}
+
+const starGeometry = new THREE.BufferGeometry();
+
+starGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(starPositions, 3)
+);
+
+const starMaterial = new THREE.PointsMaterial({
+    color: 0xffdfff,
+    size: 1.6,
+    transparent: true,
+    opacity: 0.8,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+});
+
+const stars = new THREE.Points(
+    starGeometry,
+    starMaterial
+);
+
+scene.add(stars);
+
+// ------------------------------
+// СВЕЧЕНИЕ ЯДРА
+// ------------------------------
+
+function createGlowTexture() {
+
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+
+    const g = c.getContext("2d");
+
+    const gradient = g.createRadialGradient(
+        64, 64, 0,
+        64, 64, 64
+    );
+
+    gradient.addColorStop(0, "rgba(255,255,255,1)");
+    gradient.addColorStop(0.12, "rgba(255,220,255,.9)");
+    gradient.addColorStop(0.3, "rgba(255,100,240,.5)");
+    gradient.addColorStop(0.65, "rgba(170,50,255,.15)");
+    gradient.addColorStop(1, "rgba(100,0,180,0)");
+
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 128, 128);
+
+    const texture = new THREE.CanvasTexture(c);
+    texture.colorSpace = THREE.SRGBColorSpace;
+
+    return texture;
+}
+
+const glowTexture = createGlowTexture();
+
+const core = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: 0xffb5ff,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+    })
+);
+
+core.scale.set(180, 180, 1);
+galaxy.add(core);
+
+const innerCore = new THREE.Mesh(
+    new THREE.SphereGeometry(9, 20, 20),
+    new THREE.MeshBasicMaterial({
+        color: 0xffe6ff
+    })
+);
+
+galaxy.add(innerCore);
+
+// ------------------------------
+// СОЗДАНИЕ ТЕКСТУРЫ НАДПИСЕЙ
+// ------------------------------
 
 const phrases = [
     "ONLY YOU",
     "I LOVE YOU",
     "FOREVER",
     "MY UNIVERSE",
+    "SOULMATE",
     "YOU AND ME",
     "MY EVERYTHING",
     "ENDLESS LOVE",
     "JUST YOU",
     "ALWAYS",
     "MY STAR",
-    "♡",
     "INFINITY",
     "ONE AND ONLY",
     "TO THE MOON",
     "YOU ARE MY HOME",
     "ETERNITY",
     "MY LOVE",
-    "LOST IN YOUR EYES",
+    "WRITTEN IN STARS",
     "♡"
 ];
 
-// Камера
-let camera = {
-    x: 0,
-    y: 0,
-    distance: 950
-};
+function createTextSprite(text) {
 
-let target = {
-    x: 0,
-    y: 0,
-    distance: 950
-};
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 128;
 
-const ease = 0.035;
+    const g = c.getContext("2d");
 
-function random(min, max) {
-    return Math.random() * (max - min) + min;
+    g.font = "italic 46px Georgia";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+
+    g.shadowColor = "#ff66e8";
+    g.shadowBlur = 22;
+    g.fillStyle = "#ffe1ff";
+
+    g.fillText(text, 256, 64);
+
+    const texture = new THREE.CanvasTexture(c);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.95
+    });
+
+    const sprite = new THREE.Sprite(material);
+
+    sprite.scale.set(
+        text.length > 12 ? 100 : 75,
+        19,
+        1
+    );
+
+    sprite.userData.isPhrase = true;
+    sprite.userData.phrase = text;
+
+    return sprite;
 }
 
-// Размер экрана
-function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+// ------------------------------
+// РАЗМЕЩЕНИЕ НАДПИСЕЙ
+// ------------------------------
 
-    w = window.innerWidth;
-    h = window.innerHeight;
+const phraseObjects = [];
 
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+phrases.forEach((text, index) => {
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const arm = index % 4;
 
-    createGalaxy();
-}
+    const radius = 65 + Math.random() * 220;
 
-function createGalaxy() {
-    stars = [];
-    particles = [];
+    const angle =
+        arm * Math.PI / 2 +
+        radius * 0.014 +
+        Math.random() * 0.4;
 
-    // Далёкие звёзды
-    for (let i = 0; i < 700; i++) {
-        stars.push({
-            x: Math.random() * w,
-            y: Math.random() * h,
-            size: random(0.3, 1.8),
-            alpha: random(0.2, 1),
-            speed: random(0.001, 0.004)
-        });
-    }
+    const sprite = createTextSprite(text);
 
-    // Объёмная галактика
-    for (let arm = 0; arm < 4; arm++) {
+    sprite.position.set(
+        Math.cos(angle) * radius,
+        Math.sin(angle) * radius * 0.58,
+        (Math.random() - 0.5) * 100
+    );
 
-        for (let i = 0; i < 140; i++) {
-
-            let t = Math.random();
-
-            let radius = 25 + t * 280;
-
-            let angle =
-                arm * Math.PI / 2 +
-                t * 5.7 +
-                random(-0.2, 0.2);
-
-            let phrase =
-                phrases[Math.floor(Math.random() * phrases.length)];
-
-            particles.push({
-                angle: angle,
-                radius: radius,
-
-                // Глубина галактического диска
-                z: random(-65, 65),
-
-                text: phrase,
-                size: random(8, 15),
-                alpha: random(0.45, 1),
-                color: Math.random() > 0.5
-                    ? "#ffb5f2"
-                    : "#d9baff",
-
-                phase: random(0, Math.PI * 2)
+    galaxy.add(sprite);
+    phraseObjects.push(sprite);
 });
-        }
-    }
 
-    // Яркие частицы вокруг галактики
-    for (let i = 0; i < 500; i++) {
-        particles.push({
-            angle: random(0, Math.PI * 2),
-            radius: random(20, 330),
-            z: random(-100, 100),
-            text: null,
-            size: random(0.5, 2.2),
-            alpha: random(0.2, 0.9),
-            color: "#ffc4fa",
-            phase: random(0, Math.PI * 2)
-        });
-    }
-}
+// ------------------------------
+// ТУМАННОСТЬ
+// ------------------------------
 
-window.addEventListener("resize", resize);
-resize();
+const nebula = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: 0x7f31bb,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+    })
+);
 
-// Вращение галактики и координаты
-function getPosition(p) {
-    const a = p.angle + rotation;
+nebula.scale.set(850, 600, 1);
+nebula.position.set(0, 0, -180);
 
-    return {
-        x: Math.cos(a) * p.radius,
-        y: Math.sin(a) * p.radius * 0.55,
-        z: p.z
-    };
-}
+scene.add(nebula);
 
-// Перспективная проекция
-function project(p) {
-    const depth = camera.distance - p.z;
+// ------------------------------
+// КАМЕРА И ПЛАВНОСТЬ
+// ------------------------------
 
-    if (depth < 40) return null;
+const lookTarget = new THREE.Vector3(0, 0, 0);
+const desiredLook = new THREE.Vector3(0, 0, 0);
 
-    const focal = Math.min(w, h) * 0.95;
+const desiredCamera = new THREE.Vector3(0, 0, 850);
 
-    const scale = focal / depth;
+let cameraDistance = 850;
+let desiredDistance = 850;
 
-    return {
-        x: w / 2 + (p.x - camera.x) * scale,
-        y: h / 2 + (p.y - camera.y) * scale,
-        scale: scale
-    };
-}
+let autoRotation = true;
 
-// Плавное приближение
-function flyTo(p) {
-    target.x = p.x;
-    target.y = p.y;
-    target.distance = 280;
+function focusOn(object) {
+
+    object.getWorldPosition(desiredLook);
+
+    desiredDistance = 115;
+    autoRotation = false;
 }
 
 function returnHome() {
-    target.x = 0;
-    target.y = 0;
-    target.distance = 950;
+
+    desiredLook.set(0, 0, 0);
+    desiredDistance = 850;
+
+    autoRotation = true;
 }
 
 function zoom(amount) {
-    target.distance = Math.max(
-        220,
-        Math.min(1500, target.distance + amount)
+
+    desiredDistance = THREE.MathUtils.clamp(
+        desiredDistance + amount,
+        75,
+        1200
     );
 }
 
-document.getElementById("plus").onclick = () => zoom(-100);
-document.getElementById("minus").onclick = () => zoom(100);
+document.getElementById("plus").onclick = () => zoom(-80);
+document.getElementById("minus").onclick = () => zoom(80);
 document.getElementById("reset").onclick = returnHome;
 
-// Выбор фразы
-canvas.addEventListener("pointerdown", function(e) {
+// ------------------------------
+// УПРАВЛЕНИЕ ПАЛЬЦЕМ И МЫШЬЮ
+// ------------------------------
 
-    const rect = canvas.getBoundingClientRect();
+let dragging = false;
+let moved = false;
 
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
+let previousX = 0;
+let previousY = 0;
 
-    let nearest = null;
-    let minDistance = Infinity;
+let velocityX = 0;
+let velocityY = 0;
 
-    particles.forEach(p => {
+let startX = 0;
+let startY = 0;
 
-        if (!p.text) return;
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
 
-        let pos = getPosition(p);
-        let screen = project(pos);
+renderer.domElement.addEventListener("pointerdown", e => {
 
-        if (!screen) return;
+    dragging = true;
+    moved = false;
 
-        let d = Math.hypot(
-            mouseX - screen.x,
-            mouseY - screen.y
+    startX = previousX = e.clientX;
+    startY = previousY = e.clientY;
+
+    velocityX = 0;
+    velocityY = 0;
+
+    renderer.domElement.setPointerCapture(e.pointerId);
+});
+
+renderer.domElement.addEventListener("pointermove", e => {
+
+    if (!dragging) return;
+
+    const dx = e.clientX - previousX;
+    const dy = e.clientY - previousY;
+
+    if (
+        Math.abs(e.clientX - startX) +
+        Math.abs(e.clientY - startY) > 7
+    ) {
+        moved = true;
+    }
+
+    if (moved) {
+
+        autoRotation = false;
+
+        velocityY = dx * 0.002;
+        velocityX = dy * 0.002;
+
+        galaxy.rotation.y += velocityY;
+        galaxy.rotation.x += velocityX;
+
+        galaxy.rotation.x = THREE.MathUtils.clamp(
+            galaxy.rotation.x,
+            -1.1,
+            1.1
+        );
+    }
+
+    previousX = e.clientX;
+    previousY = e.clientY;
+});
+
+renderer.domElement.addEventListener("pointerup", e => {
+
+    if (!dragging) return;
+
+    dragging = false;
+
+    if (!moved) {
+
+        const rect = renderer.domElement.getBoundingClientRect();
+
+        pointer.x =
+            ((e.clientX - rect.left) / rect.width) * 2 - 1;
+
+        pointer.y =
+            -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(
+            phraseObjects,
+            false
         );
 
-        if (d < minDistance) {
-            minDistance = d;
-            nearest = pos;
+        if (hits.length > 0) {
+            focusOn(hits[0].object);
+        } else {
+            returnHome();
         }
-    });
-
-    if (nearest && minDistance < 65) {
-        flyTo(nearest);
-    } else {
-        returnHome();
     }
 });
 
-// Рисование
-function draw(time) {
+renderer.domElement.addEventListener("pointercancel", () => {
+    dragging = false;
+});
 
-    const dt = lastTime
-        ? Math.min(time - lastTime, 40)
-        : 16;
+// ------------------------------
+// АНИМАЦИЯ
+// ------------------------------
 
-    lastTime = time;
+const clock = new THREE.Clock();
 
-    ctx.clearRect(0, 0, w, h);
+let elapsed = 0;
 
-    // Звёздный фон
-    stars.forEach(s => {
+function animate() {
 
-        const twinkle =
-            0.5 + Math.sin(time * s.speed) * 0.5;
+    requestAnimationFrame(animate);
 
-        ctx.beginPath();
-        ctx.fillStyle =
-            `rgba(255,230,255,${s.alpha * twinkle})`;
+    const dt = Math.min(clock.getDelta(), 0.04);
+    elapsed += dt;
 
-        ctx.shadowBlur = 6;
-        ctx.shadowColor = "#dcaaff";
+    const smooth = 1 - Math.exp(-3.2 * dt);
 
-        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-        ctx.fill();
-    });
-
-    // Вращение
-    rotation += dt * 0.000018;
-
-    // Плавное движение камеры
-    camera.x += (target.x - camera.x) * ease;
-    camera.y += (target.y - camera.y) * ease;
-    camera.distance +=
-        (target.distance - camera.distance) * ease;
-
-    // Мягкая туманность
-    const bg = ctx.createRadialGradient(
-        w / 2, h / 2, 0,
-        w / 2, h / 2, Math.max(w, h) * 0.7
-    );
-
-    bg.addColorStop(0, "rgba(110,35,135,0.12)");
-    bg.addColorStop(0.5, "rgba(50,15,80,0.06)");
-    bg.addColorStop(1, "rgba(0,0,0,0)");
-
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // Сортировка по глубине
-    const ordered = particles
-        .map(p => ({
-            p,
-            pos: getPosition(p)
-        }))
-        .sort((a, b) => b.pos.z - a.pos.z);
-
-    // Отрисовка галактики
-    ordered.forEach(item => {
-
-        const p = item.p;
-        const screen = project(item.pos);
-
-        if (!screen) return;
-
-        if (
-            screen.x < -100 ||
-            screen.x > w + 100 ||
-            screen.y < -100 ||
-            screen.y > h + 100
-        ) return;
-
-        const pulse =
-            0.75 + Math.sin(time * 0.002 + p.phase) * 0.25;
-
-        ctx.save();
-ctx.globalAlpha = p.alpha * pulse;
-        ctx.fillStyle = p.color;
-
-        if (p.text) {
-
-            const fontSize = Math.max(
-                4,
-                Math.min(36, p.size * screen.scale)
-            );
-
-            ctx.font = `italic ${fontSize}px Georgia`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-
-            ctx.shadowBlur = 14 * Math.min(1.5, screen.scale);
-            ctx.shadowColor = "#ff53e5";
-
-            ctx.fillText(p.text, screen.x, screen.y);
-
-        } else {
-
-            const size = Math.max(
-                0.5,
-                p.size * screen.scale
-            );
-
-            ctx.shadowBlur = 8;
-            ctx.shadowColor = "#ff75e9";
-
-            ctx.beginPath();
-            ctx.arc(
-                screen.x,
-                screen.y,
-                size,
-                0,
-                Math.PI * 2
-            );
-            ctx.fill();
-        }
-
-        ctx.restore();
-    });
-
-    // Сияющее ядро
-    const coreScreen = project({
-        x: 0,
-        y: 0,
-        z: 0
-    });
-
-    if (coreScreen) {
-
-        const r = Math.max(
-            5,
-            65 * coreScreen.scale
-        );
-
-        const core = ctx.createRadialGradient(
-            coreScreen.x,
-            coreScreen.y,
-            0,
-            coreScreen.x,
-            coreScreen.y,
-            r
-        );
-
-        core.addColorStop(0, "#ffffff");
-        core.addColorStop(0.12, "#ffe4ff");
-        core.addColorStop(0.35, "#ff80e9");
-        core.addColorStop(0.7, "rgba(180,50,220,0.3)");
-        core.addColorStop(1, "rgba(100,0,150,0)");
-
-        ctx.fillStyle = core;
-
-        ctx.beginPath();
-        ctx.arc(
-            coreScreen.x,
-            coreScreen.y,
-            r,
-            0,
-            Math.PI * 2
-        );
-        ctx.fill();
+    // Автоматическое вращение
+    if (autoRotation && !dragging) {
+        galaxy.rotation.y += dt * 0.055;
+        galaxy.rotation.z += dt * 0.018;
     }
 
-    requestAnimationFrame(draw);
+    // Инерция после перетаскивания
+    if (!dragging && !autoRotation) {
+
+        galaxy.rotation.y += velocityY;
+        galaxy.rotation.x += velocityX;
+
+        velocityY *= Math.pow(0.94, dt * 60);
+        velocityX *= Math.pow(0.94, dt * 60);
+    }
+
+    // Мягкое мерцание ядра
+    const pulse = 1 + Math.sin(elapsed * 1.3) * 0.045;
+
+    core.scale.set(
+        180 * pulse,
+        180 * pulse,
+        1
+    );
+
+    // Плавное движение камеры
+    lookTarget.lerp(desiredLook, smooth);
+
+    cameraDistance = THREE.MathUtils.damp(
+        cameraDistance,
+        desiredDistance,
+        3.2,
+        dt
+    );
+
+    desiredCamera.set(
+        lookTarget.x,
+        lookTarget.y,
+        lookTarget.z + cameraDistance
+    );
+
+    camera.position.lerp(desiredCamera, smooth);
+
+    camera.lookAt(lookTarget);
+
+    // Мягкое мерцание звёзд
+    starMaterial.opacity =
+        0.68 + Math.sin(elapsed * 0.8) * 0.12;
+
+    renderer.render(scene, camera);
 }
 
-requestAnimationFrame(draw);
+// ------------------------------
+// ИЗМЕНЕНИЕ РАЗМЕРА
+// ------------------------------
+
+window.addEventListener("resize", () => {
+
+    camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+    renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio || 1, 1.5)
+    );
+});
+
+// ------------------------------
+// ЗАПУСК
+// ------------------------------
+
+animate();
+
+const loading = document.getElementById("loading");
+
+setTimeout(() => {
+    loading.style.opacity = "0";
+
+    setTimeout(() => loading.remove(), 1100);
+}, 500);
 
 </script>
 
